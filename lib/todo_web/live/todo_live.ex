@@ -1,13 +1,12 @@
 defmodule TodoWeb.TodoLive do
   use TodoWeb, :live_view
 
-  alias Todo.Repo
-  alias Todo.Task
+  alias Todo.Tasks
 
   @impl true
   def mount(_params, _session, socket) do
-    tasks = Repo.all(Task)
-    changeset = Task.changeset(%Task{}, %{})
+    tasks = Tasks.list_tasks()
+    changeset = Tasks.change_task()
     form = to_form(changeset)
 
     socket =
@@ -21,15 +20,13 @@ defmodule TodoWeb.TodoLive do
 
   @impl true
   def handle_event("save_task", %{"task" => task_params}, socket) do
-    changeset = Task.changeset(%Task{}, task_params)
-
     socket_atualizado =
-      case Repo.insert(changeset) do
+      case Tasks.create_task(task_params) do
         {:ok, _new_task} ->
-          novo_changeset_vazio = Task.changeset(%Task{}, %{})
+          novo_changeset_vazio = Tasks.change_task()
 
           socket
-          |> assign(:tasks, Repo.all(Task))
+          |> assign(:tasks, Tasks.list_tasks())
           |> assign(:form, to_form(novo_changeset_vazio))
           |> put_flash(:info, "Tarefa salva com sucesso!")
 
@@ -42,15 +39,15 @@ defmodule TodoWeb.TodoLive do
 
   @impl true
   def handle_event("delete", %{"id" => id}, socket) do
-    task = Repo.get(Task, id)
+    task = Tasks.get_task(id)
 
     if task do
-      Repo.delete(task)
+      Tasks.delete_task(task)
     end
 
     socket =
       socket
-      |> assign(:tasks, Repo.all(Task))
+      |> assign(:tasks, Tasks.list_tasks())
       |> put_flash(:info, "Tarefa removida com sucesso!")
 
     {:noreply, socket}
@@ -58,12 +55,11 @@ defmodule TodoWeb.TodoLive do
 
   @impl true
   def handle_event("toggle_complete", %{"id" => id, "task" => task_params}, socket) do
-    task = Repo.get!(Task, id)
+    task = Tasks.get_task!(id)
     completed_status = task_params["completed"] == "true"
-    changeset = Task.changeset(task, %{completed: completed_status})
-    Repo.update(changeset)
+    Tasks.update_task(task, %{completed: completed_status})
 
-    socket = assign(socket, tasks: Repo.all(Task))
+    socket = assign(socket, tasks: Tasks.list_tasks())
     {:noreply, socket}
   end
 
@@ -93,7 +89,7 @@ defmodule TodoWeb.TodoLive do
               id={"task-#{task.id}"}
               class="flex justify-between items-center p-3 border-b"
             >
-              <% task_form = Task.changeset(task, %{}) |> to_form(id: "task-#{task.id}") %>
+              <% task_form = Tasks.change_task(task) |> to_form(id: "task-#{task.id}") %>
 
               <.form
                 for={task_form}

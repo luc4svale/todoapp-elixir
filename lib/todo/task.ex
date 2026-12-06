@@ -11,6 +11,6 @@ defmodule Todo.Task do
   def changeset(task_struct, attrs) do
     task_struct
     |> cast(attrs, [:title, :completed])
-    |> validate_required([:title])
+    |> validate_required([:title], message: "Digite um título para a tarefa.")
   end
 end
