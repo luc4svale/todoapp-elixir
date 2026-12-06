@@ -3,6 +3,8 @@ defmodule TodoWeb.TodoLive do
 
   alias Todo.Tasks
 
+  @status_filters [{"all", "Todas"}, {"pending", "Pendentes"}, {"done", "Concluídas"}]
+
   @impl true
   def mount(_params, _session, socket) do
     tasks = Tasks.list_tasks()
@@ -12,7 +14,8 @@ defmodule TodoWeb.TodoLive do
     socket =
       assign(socket,
         tasks: tasks,
-        form: form
+        form: form,
+        status_filter: "all"
       )
 
     {:ok, socket}
@@ -41,6 +44,16 @@ defmodule TodoWeb.TodoLive do
       end
 
     {:noreply, socket_atualizado}
+  end
+
+  @impl true
+  def handle_event("filter", %{"status" => status}, socket) do
+    socket =
+      socket
+      |> assign(:status_filter, status)
+      |> clear_form_errors()
+
+    {:noreply, socket}
   end
 
   @impl true
@@ -112,16 +125,35 @@ defmodule TodoWeb.TodoLive do
           </p>
         </div>
 
+        <div role="group" aria-label="Filtrar por status" class="grid grid-cols-3 gap-1 rounded-[14px] bg-[#f4f8f9] p-1">
+          <button
+            :for={{status, label} <- status_filters()}
+            type="button"
+            phx-click="filter"
+            phx-value-status={status}
+            aria-pressed={to_string(@status_filter == status)}
+            class={[
+              "btn btn-ghost h-auto rounded-[10px] border-0 px-3 py-2 text-[15px] font-semibold",
+              if(@status_filter == status,
+                do: "bg-base-100 text-[#0d7c73] shadow-[0_1px_4px_rgba(20,60,80,0.1)] hover:bg-base-100",
+                else: "text-base-content/60 hover:bg-transparent hover:text-base-content"
+              )
+            ]}
+          >
+            {label}
+          </button>
+        </div>
+
         <p
-          :if={@tasks == []}
+          :if={visible_tasks(@tasks, @status_filter) == []}
           class="rounded-[18px] border-2 border-dashed border-base-300 px-4 py-10 text-center text-base-content/60"
         >
-          Nenhuma tarefa ainda. Comece adicionando uma acima.
+          {empty_message(@tasks)}
         </p>
 
-        <ul :if={@tasks != []} id="task-list" class="grid gap-2.5">
+        <ul :if={visible_tasks(@tasks, @status_filter) != []} id="task-list" class="grid gap-2.5">
           <li
-            :for={task <- @tasks}
+            :for={task <- visible_tasks(@tasks, @status_filter)}
             id={"task-#{task.id}"}
             class={[
               "flex items-center gap-3.5 rounded-[14px] px-4 py-3.5 transition hover:translate-x-0.5",
@@ -170,4 +202,13 @@ defmodule TodoWeb.TodoLive do
     changeset = Tasks.change_task(%Todo.Task{}, socket.assigns.form.params)
     assign(socket, form: to_form(changeset))
   end
+
+  defp status_filters, do: @status_filters
+
+  defp visible_tasks(tasks, "pending"), do: Enum.reject(tasks, & &1.completed)
+  defp visible_tasks(tasks, "done"), do: Enum.filter(tasks, & &1.completed)
+  defp visible_tasks(tasks, _status), do: tasks
+
+  defp empty_message([]), do: "Nenhuma tarefa ainda. Comece adicionando uma acima."
+  defp empty_message(_tasks), do: "Nenhuma tarefa neste filtro."
 end
