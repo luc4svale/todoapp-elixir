@@ -19,6 +19,12 @@ defmodule TodoWeb.TodoLive do
   end
 
   @impl true
+  def handle_event("validate", %{"task" => task_params}, socket) do
+    changeset = Tasks.change_task(%Todo.Task{}, task_params)
+    {:noreply, assign(socket, form: to_form(changeset))}
+  end
+
+  @impl true
   def handle_event("save_task", %{"task" => task_params}, socket) do
     socket_atualizado =
       case Tasks.create_task(task_params) do
@@ -49,6 +55,7 @@ defmodule TodoWeb.TodoLive do
       socket
       |> assign(:tasks, Tasks.list_tasks())
       |> put_flash(:info, "Tarefa removida com sucesso!")
+      |> clear_form_errors()
 
     {:noreply, socket}
   end
@@ -59,7 +66,11 @@ defmodule TodoWeb.TodoLive do
     completed_status = task_params["completed"] == "true"
     Tasks.update_task(task, %{completed: completed_status})
 
-    socket = assign(socket, tasks: Tasks.list_tasks())
+    socket =
+      socket
+      |> assign(tasks: Tasks.list_tasks())
+      |> clear_form_errors()
+
     {:noreply, socket}
   end
 
@@ -67,66 +78,96 @@ defmodule TodoWeb.TodoLive do
   def render(assigns) do
     ~H"""
     <Layouts.app flash={@flash}>
-      <div class="w-full max-w-lg mx-auto mt-12 p-6 bg-white rounded-lg shadow-md">
-        <h1 class="text-3xl font-bold mb-6 text-center text-gray-800">
-          Minha Lista de Tarefas (com DB!)
-        </h1>
+      <div class="grid gap-6 rounded-[22px] border border-white/90 bg-base-100/85 p-6 shadow-[0_2px_6px_rgba(20,60,80,0.06),0_24px_60px_rgba(20,60,80,0.14)] backdrop-blur-md sm:rounded-[28px] sm:p-10">
+        <h1 class="text-[28px] font-extrabold tracking-tight sm:text-[34px]">Todo App</h1>
 
-        <.form for={@form} id="task-form" phx-submit="save_task">
-          <.input
-            field={@form[:title]}
-            type="text"
-            label="Nova Tarefa"
-            placeholder="O que precisa ser feito?"
-          />
-          <.button variant="primary" phx-disable-with="Salvando...">Adicionar Tarefa</.button>
-        </.form>
-
-        <div class="mt-8">
-          <ul id="task-list">
-            <li
-              :for={task <- @tasks}
-              id={"task-#{task.id}"}
-              class="flex justify-between items-center p-3 border-b"
+        <div class="grid gap-2">
+          <.form
+            for={@form}
+            id="task-form"
+            phx-change="validate"
+            phx-submit="save_task"
+            class="flex flex-wrap gap-2.5 rounded-[18px] border border-base-300 bg-base-100 p-2 shadow-[0_6px_18px_rgba(20,60,80,0.06)] sm:flex-nowrap"
+          >
+            <input
+              type="text"
+              id={@form[:title].id}
+              name={@form[:title].name}
+              value={@form[:title].value}
+              placeholder="O que precisa ser feito?"
+              autocomplete="off"
+              aria-label="Nova tarefa"
+              class="input input-ghost h-12 min-w-0 flex-1 basis-full rounded-xl border-0 text-[17px] focus:bg-[#f4f8f9] focus:outline-none sm:basis-auto"
+            />
+            <button
+              type="submit"
+              phx-disable-with="Salvando..."
+              class="btn btn-primary h-12 flex-1 rounded-xl border-0 bg-linear-135 from-[#1bb3a5] to-primary px-6 text-[17px] font-bold shadow-[0_8px_18px_rgba(18,153,142,0.3)] hover:-translate-y-px sm:flex-none"
             >
-              <% task_form = Tasks.change_task(task) |> to_form(id: "task-#{task.id}") %>
-
-              <.form
-                for={task_form}
-                phx-change="toggle_complete"
-                phx-value-id={task.id}
-                class="flex-grow"
-              >
-                <div class="flex items-center space-x-4">
-                  <.input
-                    type="checkbox"
-                    field={task_form[:completed]}
-                    class="flex-shrink-0"
-                  />
-
-                  <label class={
-                    if task.completed,
-                      do: "line-through text-gray-400 italic",
-                      else: "text-gray-900 font-medium"
-                  }>
-                    {task.title}
-                  </label>
-                </div>
-              </.form>
-
-              <.button
-                type="button"
-                phx-click="delete"
-                phx-value-id={task.id}
-                class="!p-1 !bg-red-500 hover:!bg-red-700"
-              >
-                &times;
-              </.button>
-            </li>
-          </ul>
+              Adicionar
+            </button>
+          </.form>
+          <p :for={msg <- Enum.map(@form[:title].errors, &translate_error/1)} class="px-2 text-sm text-error">
+            {msg}
+          </p>
         </div>
+
+        <p
+          :if={@tasks == []}
+          class="rounded-[18px] border-2 border-dashed border-base-300 px-4 py-10 text-center text-base-content/60"
+        >
+          Nenhuma tarefa ainda. Comece adicionando uma acima.
+        </p>
+
+        <ul :if={@tasks != []} id="task-list" class="grid gap-2.5">
+          <li
+            :for={task <- @tasks}
+            id={"task-#{task.id}"}
+            class={[
+              "flex items-center gap-3.5 rounded-[14px] px-4 py-3.5 transition hover:translate-x-0.5",
+              if(task.completed, do: "bg-[#e3f4f1]", else: "bg-[#f4f8f9] hover:bg-[#eaf3f4]")
+            ]}
+          >
+            <% task_form = Tasks.change_task(task) |> to_form(id: "toggle-#{task.id}") %>
+
+            <.form for={task_form} phx-change="toggle_complete" phx-value-id={task.id} class="flex">
+              <input type="hidden" name={task_form[:completed].name} value="false" />
+              <input
+                type="checkbox"
+                id={task_form[:completed].id}
+                name={task_form[:completed].name}
+                value="true"
+                checked={task.completed}
+                aria-label={"Concluir “#{task.title}”"}
+                class="checkbox checkbox-primary size-[22px] rounded-md"
+              />
+            </.form>
+
+            <span class={[
+              "flex-1 font-medium [overflow-wrap:anywhere]",
+              task.completed && "text-base-content/60 line-through decoration-primary/60"
+            ]}>
+              {task.title}
+            </span>
+
+            <button
+              type="button"
+              phx-click="delete"
+              phx-value-id={task.id}
+              aria-label={"Excluir “#{task.title}”"}
+              class="btn btn-ghost btn-square size-9 rounded-[10px] border-0 text-base text-base-content/60 hover:bg-error/10 hover:text-error"
+            >
+              ✕
+            </button>
+          </li>
+        </ul>
       </div>
     </Layouts.app>
     """
+  end
+
+  defp clear_form_errors(socket) do
+    changeset = Tasks.change_task(%Todo.Task{}, socket.assigns.form.params)
+    assign(socket, form: to_form(changeset))
   end
 end
