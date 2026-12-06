@@ -15,7 +15,8 @@ defmodule TodoWeb.TodoLive do
       assign(socket,
         tasks: tasks,
         form: form,
-        status_filter: "all"
+        status_filter: "all",
+        confirm_delete: nil
       )
 
     {:ok, socket}
@@ -57,6 +58,16 @@ defmodule TodoWeb.TodoLive do
   end
 
   @impl true
+  def handle_event("ask_delete", %{"id" => id}, socket) do
+    {:noreply, assign(socket, :confirm_delete, Tasks.get_task(id))}
+  end
+
+  @impl true
+  def handle_event("cancel_delete", _params, socket) do
+    {:noreply, assign(socket, :confirm_delete, nil)}
+  end
+
+  @impl true
   def handle_event("delete", %{"id" => id}, socket) do
     task = Tasks.get_task(id)
 
@@ -67,6 +78,7 @@ defmodule TodoWeb.TodoLive do
     socket =
       socket
       |> assign(:tasks, Tasks.list_tasks())
+      |> assign(:confirm_delete, nil)
       |> put_flash(:info, "Tarefa removida com sucesso!")
       |> clear_form_errors()
 
@@ -184,7 +196,7 @@ defmodule TodoWeb.TodoLive do
 
             <button
               type="button"
-              phx-click="delete"
+              phx-click="ask_delete"
               phx-value-id={task.id}
               aria-label={"Excluir “#{task.title}”"}
               class="btn btn-ghost btn-square size-9 rounded-[10px] border-0 text-base text-base-content/60 hover:bg-error/10 hover:text-error"
@@ -193,6 +205,40 @@ defmodule TodoWeb.TodoLive do
             </button>
           </li>
         </ul>
+      </div>
+
+      <div
+        :if={@confirm_delete}
+        id="confirm-delete"
+        class="modal modal-open"
+        phx-window-keydown="cancel_delete"
+        phx-key="Escape"
+      >
+        <div
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="confirm-delete-title"
+          class="modal-box grid max-w-[420px] gap-2.5 rounded-[22px] p-7"
+        >
+          <h2 id="confirm-delete-title" class="text-[21px] font-extrabold">Excluir tarefa?</h2>
+          <p class="text-base-content/60">
+            “{@confirm_delete.title}” será removida. Essa ação não pode ser desfeita.
+          </p>
+          <div class="modal-action mt-2">
+            <button type="button" class="btn" phx-click="cancel_delete" phx-mounted={JS.focus()}>
+              Cancelar
+            </button>
+            <button
+              type="button"
+              class="btn btn-error"
+              phx-click="delete"
+              phx-value-id={@confirm_delete.id}
+            >
+              Excluir
+            </button>
+          </div>
+        </div>
+        <div class="modal-backdrop bg-[#142d3c]/35 backdrop-blur-sm" phx-click="cancel_delete"></div>
       </div>
     </Layouts.app>
     """
