@@ -41,6 +41,33 @@ defmodule TodoWeb.TodoLive do
   end
 
   @impl true
+  def handle_event("delete", %{"id" => id}, socket) do
+    task = Repo.get(Task, id)
+
+    if task do
+      Repo.delete(task)
+    end
+
+    socket =
+      socket
+      |> assign(:tasks, Repo.all(Task))
+      |> put_flash(:info, "Tarefa removida com sucesso!")
+
+    {:noreply, socket}
+  end
+
+  @impl true
+  def handle_event("toggle_complete", %{"id" => id, "task" => task_params}, socket) do
+    task = Repo.get!(Task, id)
+    completed_status = task_params["completed"] == "true"
+    changeset = Task.changeset(task, %{completed: completed_status})
+    Repo.update(changeset)
+
+    socket = assign(socket, tasks: Repo.all(Task))
+    {:noreply, socket}
+  end
+
+  @impl true
   def render(assigns) do
     ~H"""
     <Layouts.app flash={@flash}>
@@ -61,10 +88,40 @@ defmodule TodoWeb.TodoLive do
 
         <div class="mt-8">
           <ul id="task-list">
-            <li :for={task <- @tasks} class="flex justify-between items-center p-3 border-b">
-              <span class={if task.completed, do: "line-through text-gray-500", else: "text-gray-900"}>
-                {task.title}
-              </span>
+            <li
+              :for={task <- @tasks}
+              id={"task-#{task.id}"}
+              class="flex justify-between items-center p-3 border-b"
+            >
+              <% task_form = Task.changeset(task, %{}) |> to_form(id: "task-#{task.id}") %>
+
+              <.form
+                for={task_form}
+                phx-change="toggle_complete"
+                phx-value-id={task.id}
+                class="flex-grow"
+              >
+                <div class="flex items-center space-x-4">
+                  <.input
+                    type="checkbox"
+                    field={task_form[:completed]}
+                    class="flex-shrink-0"
+                  />
+
+                  <label class={if task.completed, do: "line-through text-gray-500", else: "text-gray-900"}>
+                    {task.title}
+                  </label>
+                </div>
+              </.form>
+
+              <.button
+                type="button"
+                phx-click="delete"
+                phx-value-id={task.id}
+                class="!p-2 !bg-red-600 hover:!bg-red-700 text-white font-bold rounded-full"
+              >
+                &times;
+              </.button>
             </li>
           </ul>
         </div>
