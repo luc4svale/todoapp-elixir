@@ -7,6 +7,12 @@
 # General application configuration
 import Config
 
+config :todo, Todo.Repo,
+  database: "todo.db",
+  priv: "priv/repo"
+
+config :todo, ecto_repos: [Todo.Repo]
+
 config :todo,
   generators: [timestamp_type: :utc_datetime]
 

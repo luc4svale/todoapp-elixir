@@ -8,6 +8,7 @@ defmodule Todo.Application do
   @impl true
   def start(_type, _args) do
     children = [
+      Todo.Repo,
       TodoWeb.Telemetry,
       {DNSCluster, query: Application.get_env(:todo, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: Todo.PubSub},
