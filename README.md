@@ -1,6 +1,6 @@
 # Todo List em Elixir e Phoenix LiveView
 
-**[Assista ao vídeo de apresentação](LINK_DO_VIDEO)**
+**[Assista ao vídeo de apresentação](https://drive.google.com/file/d/1A1_xlvqzsfHP30CIpYJvO2vm5xvqEzlh/view?usp=sharing)**
 
 Gerenciador de tarefas desenvolvido na disciplina Introdução à Programação Funcional, do curso de Engenharia da Computação da UFMA. O projeto segue o [tutorial de Elixir e Phoenix LiveView](https://lambdageo-edu.github.io/lambdageo-tutorials/elixir/) do material didático da disciplina e acrescenta melhorias de organização e de interface.
 
